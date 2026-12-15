@@ -1,9 +1,16 @@
 from datetime import datetime, timezone
 
-from sqlalchemy import Boolean, DateTime, Float, ForeignKey, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, Column, DateTime, Float, ForeignKey, String, Table, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .db import Base
+
+project_goals = Table(
+    "project_goals",
+    Base.metadata,
+    Column("project_id", ForeignKey("projects.id", ondelete="CASCADE"), primary_key=True),
+    Column("goal_id", ForeignKey("goals.id", ondelete="CASCADE"), primary_key=True),
+)
 
 
 def _now() -> datetime:
@@ -17,17 +24,26 @@ class Strategy(Base):
     name: Mapped[str] = mapped_column(String(200))
     description: Mapped[str] = mapped_column(Text, default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    money_limit: Mapped[float] = mapped_column(Float, default=0.0)
+    people_limit: Mapped[float] = mapped_column(Float, default=0.0)
+    time_limit: Mapped[float] = mapped_column(Float, default=0.0)
 
     projects: Mapped[list["Project"]] = relationship(
-        back_populates="strategy", cascade="all, delete-orphan"
+        back_populates="strategy", cascade="all, delete-orphan", order_by="Project.id"
     )
     kpis: Mapped[list["Kpi"]] = relationship(
         back_populates="strategy", cascade="all, delete-orphan", order_by="Kpi.id"
     )
+    swot_items: Mapped[list["SwotItem"]] = relationship(
+        back_populates="strategy", cascade="all, delete-orphan", order_by="SwotItem.position"
+    )
+    goals: Mapped[list["Goal"]] = relationship(
+        back_populates="strategy", cascade="all, delete-orphan", order_by="Goal.id"
+    )
 
 
 class Project(Base):
-    """Паспорт проекта. Пока хранит только готовое значение AP."""
+    """Паспорт проекта: агрегированная оценка AP и потребность в ресурсах."""
 
     __tablename__ = "projects"
 
@@ -35,8 +51,13 @@ class Project(Base):
     strategy_id: Mapped[int] = mapped_column(ForeignKey("strategies.id", ondelete="CASCADE"))
     name: Mapped[str] = mapped_column(String(200))
     ap: Mapped[float] = mapped_column(Float, default=0.0)
+    money: Mapped[float] = mapped_column(Float, default=0.0)
+    people: Mapped[float] = mapped_column(Float, default=0.0)
+    duration: Mapped[float] = mapped_column(Float, default=0.0)
+    decision: Mapped[str] = mapped_column(String(20), default="pending")
 
     strategy: Mapped[Strategy] = relationship(back_populates="projects")
+    goals: Mapped[list["Goal"]] = relationship(secondary=project_goals, back_populates="projects")
 
 
 class Kpi(Base):
@@ -70,3 +91,37 @@ class KpiMeasurement(Base):
     fact_value: Mapped[float | None] = mapped_column(Float, nullable=True)
 
     kpi: Mapped[Kpi] = relationship(back_populates="measurements")
+
+
+class SwotItem(Base):
+    __tablename__ = "swot_items"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    strategy_id: Mapped[int] = mapped_column(ForeignKey("strategies.id", ondelete="CASCADE"))
+    kind: Mapped[str] = mapped_column(String(20))
+    text: Mapped[str] = mapped_column(Text, default="")
+    position: Mapped[int] = mapped_column(default=0)
+
+    strategy: Mapped[Strategy] = relationship(back_populates="swot_items")
+
+
+class Goal(Base):
+    __tablename__ = "goals"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    strategy_id: Mapped[int] = mapped_column(ForeignKey("strategies.id", ondelete="CASCADE"))
+    name: Mapped[str] = mapped_column(String(200))
+    target: Mapped[str] = mapped_column(String(200), default="")
+    deadline: Mapped[str] = mapped_column(String(50), default="")
+
+    strategy: Mapped[Strategy] = relationship(back_populates="goals")
+    projects: Mapped[list[Project]] = relationship(secondary=project_goals, back_populates="goals")
+
+
+class User(Base):
+    __tablename__ = "app_users"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    email: Mapped[str] = mapped_column(String(200), unique=True)
+    role: Mapped[str] = mapped_column(String(20), default="manager")
+    active: Mapped[bool] = mapped_column(Boolean, default=True)

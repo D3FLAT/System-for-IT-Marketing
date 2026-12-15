@@ -36,7 +36,14 @@ def list_strategies(db: Session = Depends(get_db)):
 @router.post("/{strategy_id}/projects", response_model=schemas.ProjectOut, status_code=201)
 def add_project(strategy_id: int, data: schemas.ProjectCreate, db: Session = Depends(get_db)):
     strategy = _get_strategy(db, strategy_id)
-    project = models.Project(strategy_id=strategy.id, **data.model_dump())
+    project = models.Project(strategy_id=strategy.id, **data.model_dump(exclude={"goal_ids"}))
+    if data.goal_ids:
+        goals = db.scalars(
+            select(models.Goal).where(
+                models.Goal.strategy_id == strategy.id, models.Goal.id.in_(data.goal_ids)
+            )
+        ).all()
+        project.goals = list(goals)
     db.add(project)
     db.commit()
     db.refresh(project)

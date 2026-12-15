@@ -67,6 +67,21 @@ curl localhost:8000/strategies/1/tracking
 
 Выполнение плана: для «больше — лучше» это факт/план, для «меньше — лучше» план/факт. Статусы по умолчанию: от 95% — в норме, от 80% — риск, ниже — отставание (границы включительные). Пороги условные, их можно менять параметрами `ok_threshold` и `risk_threshold`.
 
+## Готовое приложение (exe)
+
+Файл `release/MarketingStrategy.exe` запускается двойным щелчком. Открывается окно консоли и браузер на http://127.0.0.1:8000. База SQLite (`marketing.sqlite3`) создаётся рядом с exe. Docker и PostgreSQL для этого режима не нужны.
+
+Пересборка (нужны Python 3.12 и Node.js 18+):
+
+```powershell
+cd frontend
+npm install
+npm run build
+cd ..\backend
+py -3 -m pip install -r requirements.txt pyinstaller
+py -3 -m PyInstaller --noconfirm --distpath ..\release --workpath $env:TEMP\marketing-pyinstaller MarketingStrategy.spec
+```
+
 ## Frontend
 
 Нужен Node.js 18+. Backend должен работать на порту 8000.
